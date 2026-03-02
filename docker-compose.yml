@@ -5,16 +5,36 @@ services:
       POSTGRES_USER: marksuser
       POSTGRES_PASSWORD: markspass
       POSTGRES_DB: marksdb
-    # Pre-seed script is required as a volume to load mock database
-    # Data inside the container is lost on restart unless you persist it with a volume.
     ports:
       - "5432:5432"
+    volumes:
+      # 1) 初始化脚本：只在第一次创建 volume 时执行
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # 2) 持久化数据库数据
+      - db_data:/var/lib/postgresql/data
 
   backend:
-    # TODO: you will need to add to this
+    build:
+      context: ./backend
+    depends_on:
+      - db
+    environment:
+      # 这些变量名必须和 backend/db.py 里读取的一致
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: marksdb
+      DB_USER: marksuser
+      DB_PASSWORD: markspass
+    ports:
+      - "5001:5000"
 
   frontend:
-    # TODO: you will need to add to this
+    build:
+      context: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:8080"
 
   automark:
     build: ./automark
@@ -23,3 +43,6 @@ services:
       - db
     profiles:
       - debug
+
+volumes:
+  db_data:
